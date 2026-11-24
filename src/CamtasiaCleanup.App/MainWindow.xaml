@@ -1,0 +1,334 @@
+<Window x:Class="CamtasiaCleanup.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:CamtasiaCleanup.App.Controls"
+        xmlns:vm="clr-namespace:CamtasiaCleanup.App.ViewModels"
+        Title="Camtasia Cleanup" Width="1400" Height="900" MinWidth="1100" MinHeight="700"
+        Style="{StaticResource AppWindow}" Icon="{StaticResource AppIcon}"
+        AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver" PreviewKeyDown="OnPreviewKeyDown">
+  <!-- Every colour, size and style used here comes from Themes/Dark.xaml. -->
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- ============================== top bar ============================== -->
+    <Border Grid.Row="0" Background="{StaticResource TitleBarBgBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1"
+            Padding="{StaticResource TopBarPadding}">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Button Content="Open project…" Command="{Binding OpenProjectCommand}" Margin="{StaticResource GapRightL}"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="{Binding ProjectName}" Style="{StaticResource ProjectName}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding ProjectMeta}" Style="{StaticResource MetaText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProjectMeta}"/>
+        </StackPanel>
+        <TextBlock Grid.Column="2" Text="Drop a .tscproj anywhere to open" Style="{StaticResource MetaText}" VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+
+    <!-- ============================== banners ============================== -->
+    <StackPanel Grid.Row="1">
+      <Border Style="{StaticResource Banner}" Visibility="{Binding ShowRecordingBanner, Converter={StaticResource Vis}}">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Command="{Binding LocateRecordingCommand}" Margin="{StaticResource GapLeftL}">
+            <StackPanel Orientation="Horizontal">
+              <ContentControl Style="{StaticResource Icon}" Content="{StaticResource IconSearch}" Margin="{StaticResource GapRightS}"/>
+              <TextBlock Text="Locate recording…"/>
+            </StackPanel>
+          </Button>
+          <ContentControl DockPanel.Dock="Left" Style="{StaticResource Icon}" Content="{StaticResource IconWarning}"
+                          Foreground="{StaticResource CheckBrush}" Margin="{StaticResource GapRightM}"/>
+          <TextBlock Text="The recording this project refers to could not be found. Locate it to continue." VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+      </Border>
+      <Border Style="{StaticResource Banner}" Visibility="{Binding HasWarning, Converter={StaticResource Vis}}">
+        <TextBlock Text="{Binding WarningText}" Foreground="{StaticResource CheckBrush}" TextWrapping="Wrap" FontSize="{StaticResource FontSizeMeta}"/>
+      </Border>
+    </StackPanel>
+
+    <!-- ============================== main ============================== -->
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="2*" MinWidth="{StaticResource LeftPanelMin}" MaxWidth="{StaticResource LeftPanelMax}"/>
+        <ColumnDefinition Width="7*"/>
+        <ColumnDefinition Width="3.2*" MinWidth="{StaticResource RightPanelMin}" MaxWidth="{StaticResource RightPanelMax}"/>
+      </Grid.ColumnDefinitions>
+
+      <!-- settings -->
+      <Border Grid.Column="0" Background="{StaticResource PanelBgBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,1,0"
+              Padding="{StaticResource PanelPadding}">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" Margin="{StaticResource GapBottomL}">
+            <ContentControl Style="{StaticResource PanelHeading}" Content="Settings" VerticalAlignment="Center"/>
+            <Button Style="{StaticResource LinkButton}" Content="Reset to defaults" Command="{Binding ResetSettingsCommand}"
+                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </Grid>
+
+          <StackPanel DockPanel.Dock="Bottom" Margin="{StaticResource GapTopM}">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <Button Content="Analyse" Command="{Binding AnalyzeCommand}" Style="{StaticResource LargePrimaryButton}"/>
+              <Button Grid.Column="1" Content="Cancel" Command="{Binding CancelCommand}" Height="{StaticResource LargeControlHeight}"
+                      Margin="{StaticResource GapLeftM}" Visibility="{Binding IsBusy, Converter={StaticResource Vis}}"/>
+            </Grid>
+            <ProgressBar Value="{Binding ProgressValue}" Margin="{StaticResource GapTopM}"/>
+            <TextBlock Text="{Binding StatusText}" Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="{StaticResource GapTopS}"/>
+          </StackPanel>
+
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <StackPanel Margin="{StaticResource SettingGap}">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Style="{StaticResource NumericText}" Foreground="{StaticResource AccentBrush}"
+                             Text="{Binding PauseThreshold, StringFormat={}{0:0.0#} s}"/>
+                  <TextBlock Text="Shorten pauses longer than" Style="{StaticResource SecondaryText}"/>
+                </DockPanel>
+                <Slider Minimum="0.2" Maximum="3" Value="{Binding PauseThreshold}" SmallChange="0.05" LargeChange="0.25" Margin="{StaticResource GapTopS}"/>
+              </StackPanel>
+              <StackPanel Margin="{StaticResource SettingGap}">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Style="{StaticResource NumericText}" Foreground="{StaticResource AccentBrush}"
+                             Text="{Binding KeepAfter, StringFormat={}{0:0.0#} s}"/>
+                  <TextBlock Text="Keep after speech" Style="{StaticResource SecondaryText}"/>
+                </DockPanel>
+                <Slider Minimum="0" Maximum="1" Value="{Binding KeepAfter}" SmallChange="0.05" LargeChange="0.1" Margin="{StaticResource GapTopS}"/>
+              </StackPanel>
+              <StackPanel Margin="{StaticResource SettingGap}">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Style="{StaticResource NumericText}" Foreground="{StaticResource AccentBrush}"
+                             Text="{Binding KeepBefore, StringFormat={}{0:0.0#} s}"/>
+                  <TextBlock Text="Keep before speech" Style="{StaticResource SecondaryText}"/>
+                </DockPanel>
+                <Slider Minimum="0" Maximum="1" Value="{Binding KeepBefore}" SmallChange="0.05" LargeChange="0.1" Margin="{StaticResource GapTopS}"/>
+              </StackPanel>
+
+              <Border Style="{StaticResource Rule}" Margin="{StaticResource SettingGap}"/>
+
+              <CheckBox IsChecked="{Binding ProtectScreen}" Margin="{StaticResource SettingGap}"
+                        ToolTip="Never cut a stretch of a pause where something is moving on screen.">
+                <TextBlock Text="Protect screen changes" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"/>
+              </CheckBox>
+              <CheckBox IsChecked="{Binding TrimStartEnd}" Margin="{StaticResource SettingGap}"
+                        ToolTip="Trim to 0.2 s before the first word and 0.5 s after the last.">
+                <TextBlock Text="Trim start and end" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"/>
+              </CheckBox>
+              <CheckBox IsChecked="{Binding RemoveClicks}" Margin="{StaticResource SettingGap}">
+                <TextBlock Text="Remove mouth clicks and lip smacks" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"/>
+              </CheckBox>
+              <CheckBox IsChecked="{Binding RemoveTaps}" Margin="{StaticResource SettingGap}"
+                        ToolTip="Silences mouse clicks and keyboard taps: loud, sharp sounds with quiet on both sides. A click right next to a word is left alone. Each one is listed under Actions so you can untick it.">
+                <TextBlock Text="Remove mouse clicks and keyboard taps" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"/>
+              </CheckBox>
+              <CheckBox IsChecked="{Binding SilenceGaps}" Margin="{StaticResource SettingGap}"
+                        ToolTip="Silences the narration in a long gap between two words that is still there after the cuts (0.7 s or more), such as a pause kept because the screen is changing. A gap is only silenced if it is really quiet; typing, clicks or a quiet remark leave it alone. Off by default: it was learned from slide recordings, so check the rows on an IDE recording. Each one is listed under Actions so you can untick it.">
+                <TextBlock Text="Silence long gaps between words" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"/>
+              </CheckBox>
+              <CheckBox IsChecked="{Binding RemoveSwallows}" Margin="{StaticResource SettingGap}"
+                        ToolTip="Silences quiet swallows and mouth noises sitting between words (50 to 500 ms). Each one is listed under Actions so you can untick it.">
+                <TextBlock Text="Remove swallows and quiet mouth noise" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"/>
+              </CheckBox>
+              <StackPanel Margin="{StaticResource SettingGap}" IsEnabled="{Binding RemoveSwallows}"
+                          ToolTip="Move right to remove quieter sounds between words (more sensitive), left to remove only the louder ones. The number is the quietest level that gets removed.">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Style="{StaticResource NumericText}" Foreground="{StaticResource AccentBrush}"
+                             Text="{Binding SwallowThreshold, StringFormat={}{0:0} dB}"/>
+                  <TextBlock Text="Swallow sensitivity" Style="{StaticResource SecondaryText}"/>
+                </DockPanel>
+                <Slider Minimum="-75" Maximum="-45" Value="{Binding SwallowThreshold}" IsDirectionReversed="True"
+                        SmallChange="1" LargeChange="5" Margin="{StaticResource GapTopS}"/>
+              </StackPanel>
+              <StackPanel Margin="{StaticResource SettingGap}" IsEnabled="{Binding RemoveSwallows}"
+                          ToolTip="For a swallow stuck to the end or start of a word. Move right to also remove louder ones (more sensitive, but more likely to catch part of the word). The number is how far below the word a sound must be to be removed.">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" Style="{StaticResource NumericText}" Foreground="{StaticResource AccentBrush}"
+                             Text="{Binding EdgeSwallowDrop, StringFormat={}{0:0} dB}"/>
+                  <TextBlock Text="Word-edge sensitivity" TextWrapping="Wrap" Margin="0,0,8,0" Style="{StaticResource SecondaryText}"/>
+                </DockPanel>
+                <Slider Minimum="10" Maximum="30" Value="{Binding EdgeSwallowDrop}" IsDirectionReversed="True"
+                        SmallChange="1" LargeChange="5" Margin="{StaticResource GapTopS}"/>
+              </StackPanel>
+              <CheckBox IsChecked="{Binding FlagChecks}" Margin="{StaticResource SettingGap}"
+                        ToolTip="Coughs and one-word sounds are flagged for you to check, never removed automatically.">
+                <TextBlock Text="Flag isolated loud sounds" TextWrapping="Wrap" Style="{StaticResource SecondaryText}"/>
+              </CheckBox>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <!-- timeline -->
+      <Grid Grid.Column="1" Margin="{StaticResource PanelPadding}">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Wraps instead of clipping when the centre column is narrow. -->
+        <WrapPanel Grid.Row="0" Orientation="Horizontal">
+          <!-- clip picker: only when the project has several clips on its first track -->
+          <ItemsControl ItemsSource="{Binding ClipTabs}" Visibility="{Binding HasMultipleClips, Converter={StaticResource Vis}}"
+                        Margin="{StaticResource GapRightM}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <RadioButton Content="{Binding Label}" Style="{StaticResource FilterPill}" GroupName="clips"
+                             IsChecked="{Binding IsActive, Mode=TwoWay}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{Binding ClipNote}" Style="{StaticResource MetaText}" Foreground="{StaticResource CheckBrush}"
+                     Visibility="{Binding HasClipNote, Converter={StaticResource Vis}}" VerticalAlignment="Center" Margin="{StaticResource GapRightM}"/>
+          <Border Style="{StaticResource SegmentHost}" Margin="{StaticResource GapRightM}">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Content="Original" Style="{StaticResource SegmentButton}" GroupName="mode"
+                           IsChecked="{Binding ViewMode, Converter={StaticResource Eq}, ConverterParameter=Original}"/>
+              <RadioButton Content="Cleaned" Style="{StaticResource SegmentButton}" GroupName="mode"
+                           IsChecked="{Binding ViewMode, Converter={StaticResource Eq}, ConverterParameter=Cleaned}"/>
+            </StackPanel>
+          </Border>
+
+          <StackPanel Orientation="Horizontal" Margin="{StaticResource GapRightL}">
+            <Button Style="{StaticResource RoundButton}" Command="{Binding TogglePlayCommand}" ToolTip="Play / pause (Space)">
+              <ContentControl Content="{StaticResource IconPlay}">
+                <ContentControl.Style>
+                  <Style TargetType="ContentControl" BasedOn="{StaticResource Icon}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsPlaying}" Value="True"><Setter Property="Content" Value="{StaticResource IconPause}"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ContentControl.Style>
+              </ContentControl>
+            </Button>
+            <TextBlock Text="{Binding PlayheadText}" Style="{StaticResource NumericText}" VerticalAlignment="Center" Margin="{StaticResource GapLeftM}"/>
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Height="{StaticResource ControlHeight}">
+            <Border Style="{StaticResource LegendSwatch}" Background="{StaticResource CutBrush}"/>
+            <TextBlock Text="Cut" Style="{StaticResource LegendText}" Margin="{StaticResource GapRightM}"/>
+            <Border Style="{StaticResource LegendSwatch}" Background="{StaticResource ClickBrush}"/>
+            <TextBlock Text="Click removed" Style="{StaticResource LegendText}" Margin="{StaticResource GapRightM}"/>
+            <Border Style="{StaticResource LegendSwatch}" Background="{StaticResource ScreenChangeBrush}"/>
+            <TextBlock Text="Screen change kept" Style="{StaticResource LegendText}" Margin="{StaticResource GapRightM}"/>
+            <Border Style="{StaticResource LegendSwatch}" Background="{StaticResource CheckBrush}"/>
+            <TextBlock Text="Check" Style="{StaticResource LegendText}"/>
+          </StackPanel>
+        </WrapPanel>
+        <Border Grid.Row="1" Style="{StaticResource TimelineBox}" Margin="{StaticResource GapTopL}">
+          <c:TimelineControl x:Name="Timeline" Peaks="{Binding TimelinePeaks}" Duration="{Binding TimelineDuration}"
+                             Overlays="{Binding TimelineOverlays}" Selection="{Binding TimelineSelection}" MotionStrip="{Binding TimelineMotion}"
+                             Message="{Binding TimelineMessage}" IsCleaned="{Binding IsCleanedMode}"
+                             Playhead="{Binding Playhead, Mode=TwoWay}"
+                             PlayheadMoved="OnPlayheadMoved" ViewChanged="OnViewChanged"/>
+        </Border>
+
+        <ScrollBar Grid.Row="2" x:Name="HScroll" Orientation="Horizontal" Margin="{StaticResource GapTopS}" Minimum="0"
+                   ValueChanged="OnScrollChanged" Visibility="Hidden"/>
+
+        <Grid Grid.Row="3" Margin="{StaticResource GapTopS}">
+          <TextBlock Text="Scroll to zoom  ·  Shift+scroll to pan  ·  click to move the playhead  ·  Space to play" Style="{StaticResource MetaText}" VerticalAlignment="Center"/>
+          <Button Style="{StaticResource LinkButton}" Content="Show whole clip" Click="OnFit" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </Grid>
+      </Grid>
+
+      <!-- actions -->
+      <Border Grid.Column="2" Background="{StaticResource PanelBgBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1,0,0,0"
+              Padding="{StaticResource PanelPadding}">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" Margin="{StaticResource GapBottomM}">
+            <ContentControl Style="{StaticResource PanelHeading}" Content="Actions" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding ActiveCount}" Style="{StaticResource MetaText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </Grid>
+
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="{StaticResource GapBottomM}">
+            <RadioButton Content="All" Style="{StaticResource FilterPill}" GroupName="f" IsChecked="{Binding Filter, Converter={StaticResource Eq}, ConverterParameter=All}"/>
+            <RadioButton Content="Cuts" Style="{StaticResource FilterPill}" GroupName="f" IsChecked="{Binding Filter, Converter={StaticResource Eq}, ConverterParameter=Cuts}"/>
+            <RadioButton Content="Clicks" Style="{StaticResource FilterPill}" GroupName="f" IsChecked="{Binding Filter, Converter={StaticResource Eq}, ConverterParameter=Clicks}"/>
+            <RadioButton Content="Checks" Style="{StaticResource FilterPill}" GroupName="f" IsChecked="{Binding Filter, Converter={StaticResource Eq}, ConverterParameter=Checks}"/>
+          </StackPanel>
+
+          <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="{StaticResource GapTopM}"
+                     Text="Select a row to hear it (1 s before to 1 s after). Untick to keep it. Tick a Check to remove it."/>
+
+          <Border Style="{StaticResource TableBox}">
+            <DockPanel>
+              <Border DockPanel.Dock="Top" Style="{StaticResource TableHeaderRow}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource ColCheck}"/><ColumnDefinition Width="{StaticResource ColTime}"/>
+                    <ColumnDefinition Width="{StaticResource ColLength}"/><ColumnDefinition Width="{StaticResource ColType}"/><ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <ContentControl Grid.Column="1" Style="{StaticResource PanelHeading}" Content="Time" FontSize="{StaticResource FontSizeTableHeader}" VerticalAlignment="Center"/>
+                  <ContentControl Grid.Column="2" Style="{StaticResource PanelHeading}" Content="Length" FontSize="{StaticResource FontSizeTableHeader}" VerticalAlignment="Center"/>
+                  <ContentControl Grid.Column="3" Style="{StaticResource PanelHeading}" Content="Type" FontSize="{StaticResource FontSizeTableHeader}" VerticalAlignment="Center"/>
+                  <ContentControl Grid.Column="4" Style="{StaticResource PanelHeading}" Content="Reason" FontSize="{StaticResource FontSizeTableHeader}" VerticalAlignment="Center"/>
+                </Grid>
+              </Border>
+              <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" VirtualizingPanel.IsVirtualizing="True">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:ActionRow}">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{StaticResource ColCheck}"/><ColumnDefinition Width="{StaticResource ColTime}"/>
+                        <ColumnDefinition Width="{StaticResource ColLength}"/><ColumnDefinition Width="{StaticResource ColType}"/><ColumnDefinition Width="*"/>
+                      </Grid.ColumnDefinitions>
+                      <CheckBox IsChecked="{Binding Included}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding TimeText}" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding LengthText}" Style="{StaticResource NumericText}" VerticalAlignment="Center"/>
+                      <Border Grid.Column="3" Style="{StaticResource TagPill}">
+                        <TextBlock Text="{Binding TagLabel}" Style="{StaticResource TagText}"/>
+                      </Border>
+                      <TextBlock Grid.Column="4" Text="{Binding Reason}" Style="{StaticResource SecondaryText}" TextTrimming="CharacterEllipsis"
+                                 ToolTip="{Binding Reason}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- ============================== bottom bar ============================== -->
+    <Border Grid.Row="3" Background="{StaticResource TitleBarBgBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,1,0,0"
+            Padding="{StaticResource BottomBarPadding}">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding SummaryTitle}" Style="{StaticResource SummaryText}"/>
+          <TextBlock Text="{Binding SummaryDetail}" Style="{StaticResource MetaText}"/>
+          <ProgressBar Value="{Binding ProgressValue}" Margin="{StaticResource GapTopS}" MaxWidth="420" HorizontalAlignment="Left"
+                       Visibility="{Binding IsExporting, Converter={StaticResource Vis}}"/>
+          <TextBlock Text="{Binding StatusText}" Style="{StaticResource MetaText}" Margin="{StaticResource GapTopS}"
+                     Visibility="{Binding IsExporting, Converter={StaticResource Vis}}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Command="{Binding OpenFolderCommand}" Margin="{StaticResource GapRightS}" Visibility="{Binding ExportDone, Converter={StaticResource Vis}}">
+            <StackPanel Orientation="Horizontal">
+              <ContentControl Style="{StaticResource Icon}" Content="{StaticResource IconFolder}" Margin="{StaticResource GapRightS}"/>
+              <TextBlock Text="Open folder"/>
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding PlayPreviewCommand}" Margin="{StaticResource GapRightL}" Visibility="{Binding HasPreview, Converter={StaticResource Vis}}">
+            <StackPanel Orientation="Horizontal">
+              <ContentControl Style="{StaticResource Icon}" Content="{StaticResource IconPlayCircle}" Margin="{StaticResource GapRightS}"/>
+              <TextBlock Text="Play preview"/>
+            </StackPanel>
+          </Button>
+          <CheckBox IsChecked="{Binding ExportCutList}" Margin="{StaticResource GapRightL}">
+            <TextBlock Text="Cut list (CSV)" Style="{StaticResource SecondaryText}"/>
+          </CheckBox>
+          <CheckBox IsChecked="{Binding ExportPreview}" Margin="{StaticResource GapRightL}">
+            <TextBlock Text="Preview MP4" Style="{StaticResource SecondaryText}"/>
+          </CheckBox>
+          <Button Content="Export" Command="{Binding ExportCommand}" Style="{StaticResource LargePrimaryButton}" MinWidth="110"
+                  ToolTip="Writes the cleaned project, its audio, and the options ticked here next to the original"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

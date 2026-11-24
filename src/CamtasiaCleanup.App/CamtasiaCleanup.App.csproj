@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>CamtasiaCleanup.App</RootNamespace>
+    <AssemblyName>CamtasiaCleanup</AssemblyName>
+    <ApplicationTitle>Camtasia Cleanup</ApplicationTitle>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CamtasiaCleanup.Engine\CamtasiaCleanup.Engine.csproj" />
+  </ItemGroup>
+
+</Project>

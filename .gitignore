@@ -1,0 +1,17 @@
+bin/
+obj/
+.vs/
+*.user
+publish/
+tools/
+tests/golden/work/
+*.suo
+
+# Real course projects and recordings: client work, never committed. Tests that need them are skipped when the folder is absent.
+samples/
+# Golden outputs made from those recordings (the cleaned narration and the project that holds it). Regenerate with tests/golden/make-golden.ps1.
+tests/golden/cleaned.wav
+tests/golden/cleaned.tscproj
+tests/golden/golden.json
+tests/golden/clicks.csv
+tests/golden/cutlist.csv
